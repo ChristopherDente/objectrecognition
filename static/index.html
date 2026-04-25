@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Object Recognition</title>
+</head>
+
+<body>
+    <h1>Object Recognition Swaire Tutorial</h1>
+    <input type="file" id="fileInput" accept="image/*">
+    <br><br>
+    <canvas id="canvas" style="max-width: 100%; height: auto;"></canvas>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                const img = new Image();
+                img.onload = async () => {
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    ctx.drawImage(img, 0, 0);
+
+                    const base64Image = event.target.result;
+
+                    try {
+                        const response = await fetch('/detect', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ image: base64Image })
+                        });
+                        const data = await response.json();
+
+                        const fontSize = Math.max(20, Math.floor(canvas.height / 25));
+                        const lineWidth = Math.max(2, Math.floor(canvas.height / 150));
+                        ctx.strokeStyle = '#00FF00';
+                        ctx.lineWidth = lineWidth;
+                        ctx.font = `bold ${fontSize}px Arial`;
+                        ctx.fillStyle = '#00FF00';
+
+                        data.detections.forEach(det => {
+                            const [x1, y1, x2, y2] = det.bbox;
+                            ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+                            ctx.fillText(`${det.label} ${Math.round(det.confidence * 100)}%`, x1, y1 > 20 ? y1 - 5 : y1 + 20);
+                        });
+                    } catch (err) {
+                        alert('Error: ' + err.message);
+                    }
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    </script>
+</body>
+
+</html>
